@@ -168,8 +168,8 @@ sequenceDiagram
 
 ```bash
 # Clone the repository
-git clone https://github.com/shashaaankkkkk/AGaaS-API-Gateway-as-a-Service/new/main?filename=README.md
-cd AGaaS-API-Gateway-as-a-Service
+git clone https://github.com/shashaaankkkkk/ZeroApi-APi-Gateway-Service
+cd ZeroApi-APi-Gateway-Service
 
 # Install dependencies
 pip install -r requirements.txt
