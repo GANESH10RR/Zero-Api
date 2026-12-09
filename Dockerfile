@@ -1,27 +1,21 @@
-# Use Python base image
 FROM python:3.11-slim
 
-# Set environment variables
 ENV PYTHONDONTWRITEBYTECODE 1
 ENV PYTHONUNBUFFERED 1
 
-# Set work directory
 WORKDIR /app
 
-# Install system dependencies
-RUN apt-get update && apt-get install -y \
-    libpq-dev gcc \
-    && rm -rf /var/lib/apt/lists/*
+RUN groupadd --system app && useradd --system --gid app --create-home app
 
-# Install Python dependencies
 COPY requirements.txt .
-RUN pip install --upgrade pip && pip install -r requirements.txt
+RUN pip install --no-cache-dir --upgrade pip \
+    && pip install --no-cache-dir -r requirements.txt
 
-# Copy project files
-COPY . .
+COPY --chown=app:app . .
+RUN mkdir -p /app/staticfiles && chown app:app /app/staticfiles
 
-# Expose Django port
 EXPOSE 8000
 
-# Run Django server
-CMD ["gunicorn", "core.wsgi:application", "--bind", "0.0.0.0:8000"]
+USER app
+
+CMD ["gunicorn", "--workers", "3", "--bind", "0.0.0.0:8000", "--access-logfile", "-", "--error-logfile", "-", "core.wsgi:application"]

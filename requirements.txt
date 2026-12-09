@@ -1,0 +1,5 @@
+Django==5.2.20
+djangorestframework==3.18.3
+gunicorn==25.3.0
+psycopg2-binary==2.9.11
+whitenoise==6.12.0

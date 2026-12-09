@@ -1,0 +1,29 @@
+{% extends "core/base.html" %}
+{% block title %}Tenants{% endblock %}
+{% block content %}
+<h1>Tenants</h1>
+<p class="muted">Tenant workspaces isolate API routes, keys, and usage.</p>
+<div class="layout" style="margin-top:22px">
+    <form class="panel" method="post">
+        {% csrf_token %}
+        <h2>Create tenant</h2>
+        <label for="name">Name</label>
+        <input id="name" name="name" required maxlength="100" placeholder="Acme Inc.">
+        <label for="slug">Slug</label>
+        <input id="slug" name="slug" required maxlength="100" pattern="[A-Za-z0-9_-]+" placeholder="acme">
+        <button class="form-button" type="submit">Create tenant</button>
+    </form>
+    <section class="panel">
+        <h2>Tenant list</h2>
+        <div class="table-wrap">
+            <table><thead><tr><th>Name</th><th>Slug</th><th>Status</th></tr></thead><tbody>
+            {% for tenant in tenants %}
+                <tr><td>{{ tenant.name }}</td><td>{{ tenant.slug }}</td><td>{% if tenant.is_active %}Active{% else %}Inactive{% endif %}</td></tr>
+            {% empty %}
+                <tr><td colspan="3" class="muted">No tenants yet. Create one to get started.</td></tr>
+            {% endfor %}
+            </tbody></table>
+        </div>
+    </section>
+</div>
+{% endblock %}

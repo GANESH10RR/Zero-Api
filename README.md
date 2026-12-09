@@ -1,208 +1,101 @@
-# ZeroApi - API-Gateway-Service  
+# ZeroApi API Gateway
 
-## Project Overview
+ZeroApi is a Django-based API gateway prototype. It provides a staff dashboard for tenant, route, and API-key management, proxies requests to configured upstreams, and records basic request usage.
 
-This project is a **multi-tenant API-Gateway-as-a-Service** built entirely using **Django**. It integrates a **custom load balancer**, **gateway routing**, **authentication/authorization**, **tenant-specific plugins**, **observability**, and **billing/quota management**, all in a single SaaS-ready platform.
+## Current functionality
 
-Unlike traditional API gateway solutions, this is **fully custom-built** with a focus on multi-tenant isolation, developer experience, and edge-aware routing.
+- Tenant and route configuration
+- High-entropy API keys stored as SHA-256 hashes and shown only when generated
+- API-key validation and tenant-scoped route lookup
+- HTTP proxying with upstream-host allowlisting, redirect blocking, timeouts, and response-size limits
+- Basic request usage records
+- Staff-only management pages and API endpoints
+- Local development with SQLite or Docker Compose with PostgreSQL
+- A production-oriented Compose template using PostgreSQL, Gunicorn, WhiteNoise, and Caddy-managed HTTPS
 
----
+## Not yet a complete production SaaS
 
-## Key Features
+Billing, quotas, rate limiting, load balancing, a tenant-facing developer portal, and distributed metrics/tracing are not implemented. Management is currently for staff users rather than isolated tenant accounts. The gateway also needs broader integration/load testing, operational monitoring, backup/restore procedures, and a deployment-specific security review before handling real customer traffic.
 
-* **Multi-Tenant**: Each tenant has isolated API configurations, plugins, and usage metrics.
-* **Load Balancer**: Distributes traffic across multiple gateway nodes.
-* **API Gateway**: Routes requests to tenant backends with plugin execution.
-* **Authentication**: Supports JWT, API Keys, OAuth2 with fine-grained policies.
-* **Plugin Architecture**: Rate-limiting, logging, caching, request/response transformation.
-* **Observability**: Metrics, logs, traces with per-tenant dashboards.
-* **Billing & Quotas**: Tracks usage, enforces subscription limits, generates invoices.
-* **Developer Portal**: UI for tenants to manage APIs, plugins, and monitoring.
-* **Admin API**: REST API and Django admin for backend management.
-* **Edge Routing**: Low-latency routing based on region or tenant preference.
+## Local development
 
----
+From the project directory:
 
-## Architecture
-
-### Deployment View
-
-```mermaid
-flowchart TB
-  subgraph Clients
-    C1[Tenant A]
-    C2[Tenant B]
-    C3[Tenant C]
-  end
-
-  subgraph Ingress
-    LB[Custom Load Balancer]
-  end
-
-  subgraph APIService
-    subgraph DataPlane[Gateway Proxy Nodes]
-      DP1[Proxy Node 1]
-      DP2[Proxy Node 2]
-      Plugins[Plugins: Auth, Rate Limit, Logging, Transform]
-    end
-
-    subgraph ControlPlane[Management Layer]
-      AdminAPI[Django Admin + REST API]
-      Portal[Developer Portal / UI]
-      ConfigStore[(Django PostgreSQL DB)]
-    end
-
-    subgraph Observability
-      Metrics[Prometheus/Grafana]
-      Logs[ELK / Loki]
-      Traces[Jaeger / Zipkin]
-    end
-
-    subgraph Billing
-      UsageMetering[Django-based Usage Tracker]
-      BillingEngine[Django Billing Service]
-    end
-  end
-
-  subgraph BackendServices[Tenant Backends]
-    U[User Service]
-    P[Payment Service]
-    I[Inventory Service]
-    N[Notification Service]
-  end
-
-  %% Connections
-  C1 --> LB
-  C2 --> LB
-  C3 --> LB
-  LB --> DP1
-  LB --> DP2
-  DP1 --> Plugins --> BackendServices
-  DP2 --> Plugins --> BackendServices
-  AdminAPI --> ConfigStore
-  Portal --> AdminAPI
-  DP1 --> ConfigStore
-  DP2 --> ConfigStore
-  DP1 --> Metrics
-  DP1 --> Logs
-  DP1 --> Traces
-  DP2 --> Metrics
-  DP2 --> Logs
-  DP2 --> Traces
-  UsageMetering --> BillingEngine
-  DP1 --> UsageMetering
-  DP2 --> UsageMetering
+```powershell
+$env:DJANGO_DEBUG = "True"
+$env:DJANGO_SECRET_KEY = "local-development-only-secret"
+.\venv\Scripts\python.exe manage.py migrate
+.\venv\Scripts\python.exe manage.py createsuperuser
+.\venv\Scripts\python.exe manage.py runserver
 ```
 
-### Sequence Flow
+Open `http://127.0.0.1:8000/` and sign in with the superuser. Run tests with:
 
-```mermaid
-sequenceDiagram
-    participant Client
-    participant LB as Load Balancer
-    participant DP as Gateway Proxy
-    participant Plugin as Plugins
-    participant Backend
-    participant Auth as Django Auth Service
-    participant Observ as Observability
-    participant Billing
-
-    Client->>LB: Send API Request
-    LB->>DP: Forward Request
-    DP->>Auth: Validate JWT / API Key / OAuth
-    Auth-->>DP: Auth Success/Failure
-    DP->>Plugin: Apply Plugins (Rate-limit, Transform, Logging)
-    DP->>Backend: Forward to Tenant Backend
-    Backend-->>DP: Response
-    DP->>Observ: Log Metrics / Traces
-    DP->>Billing: Update Usage / Quota
-    DP-->>Client: Return Response
+```powershell
+$env:DJANGO_DEBUG = "True"
+$env:DJANGO_SECRET_KEY = "local-development-only-secret"
+.\venv\Scripts\python.exe manage.py test
 ```
 
----
+## Local Docker development
 
-## Components Description
+Make sure Docker Desktop is running, then run:
 
-### Load Balancer
-
-* Routes requests to available gateway proxy nodes.
-* Supports round-robin, least-connections, or region-based routing.
-
-### Gateway Proxy Nodes
-
-* Stateless Django services handling routing, plugin execution, and tenant-specific logic.
-* Executes authentication, rate-limiting, logging, and request/response transformations.
-
-### Control Plane
-
-* Django Admin + REST API for tenant management.
-* Stores configurations for plugins, routes, and authentication credentials.
-* Exposes APIs for developer portal to manage APIs and view metrics.
-
-### Observability
-
-* Tracks metrics, logs, and distributed traces.
-* Provides dashboards for tenant-specific monitoring and debugging.
-
-### Billing & Usage
-
-* Tracks requests, plugin usage, and bandwidth per tenant.
-* Enforces quotas and subscription tiers.
-* Generates usage and billing reports automatically.
-
----
-
-## Tech Stack
-
-* **Backend**: Django + Django REST Framework
-* **Authentication**: JWT, API Keys, OAuth2
-* **Database**: PostgreSQL (tenant configs), Redis (rate-limiting & caching)
-* **Observability**: Prometheus/Grafana, ELK/Loki, Jaeger
-* **Frontend Portal**: React / Next.js
-* **Deployment**: Docker Compose (dev), Kubernetes (prod)
-* **Load Balancer**: Custom Python/Django or NGINX
-
----
-
-## Getting Started
-
-```bash
-# Clone the repository
-git clone https://github.com/shashaaankkkkk/ZeroApi-APi-Gateway-Service
-cd ZeroApi-APi-Gateway-Service
-
-# Install dependencies
-pip install -r requirements.txt
-
-# Configure PostgreSQL and Redis in settings.py
-
-# Apply migrations
-python manage.py migrate
-
-# Create superuser
-python manage.py createsuperuser
-
-# Run development server
-python manage.py runserver
+```powershell
+docker compose up --build
 ```
 
-* Django Admin: `/admin`
-* Developer Portal: `/portal`
+The development Compose file runs Django and PostgreSQL for local use. It is not the public deployment configuration.
 
----
+## Single-server deployment with Docker Compose
 
-## Future Enhancements
+This deployment template is for a Linux server with Docker Compose, a DNS name, and ports 80/443 available. DNS for the chosen name must point to the server. Do not deploy using example values.
 
-* WASM-based sandbox plugins for high-performance tenant logic.
-* AI-assisted anomaly detection and security alerts.
-* Auto-scaling gateway proxy nodes per tenant load.
-* API testing and fuzzing tools for tenants.
-* Multi-cloud deployment and disaster recovery.
+1. Copy `.env.example` to `.env.production` and replace every example value. Generate a Django secret, for example:
 
----
+   ```powershell
+   .\venv\Scripts\python.exe -c "import secrets; print(secrets.token_urlsafe(64))"
+   ```
+
+   Set `DJANGO_ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, `DOMAIN`, and the exact comma-separated `GATEWAY_ALLOWED_UPSTREAM_HOSTS` for your deployment. Use a unique database password and keep `.env.production` private; it is excluded from Git.
+
+2. On the server, run migrations once:
+
+   ```bash
+   docker compose --env-file .env.production -f docker-compose.prod.yml run --rm web python manage.py migrate --noinput
+   ```
+
+3. Build and start the services:
+
+   ```bash
+   docker compose --env-file .env.production -f docker-compose.prod.yml up --build -d
+   ```
+
+   Caddy obtains and renews HTTPS certificates when the DNS name points to the server and ports 80/443 are reachable. PostgreSQL is not published to the public host.
+
+4. Create the first staff account:
+
+   ```bash
+   docker compose --env-file .env.production -f docker-compose.prod.yml exec web python manage.py createsuperuser
+   ```
+
+5. Check status and logs:
+
+   ```bash
+   docker compose --env-file .env.production -f docker-compose.prod.yml ps
+   docker compose --env-file .env.production -f docker-compose.prod.yml logs -f web caddy
+   ```
+
+The production Compose file does not configure automated database backups or high availability. Set up and test backups, monitor the service, and verify recovery before relying on it.
+
+## Gateway request flow
+
+1. Create a tenant, route, and API key in the staff dashboard.
+2. Send a request to `/gateway/<configured-path>` with the key in `X-API-Key`.
+3. ZeroApi checks the key and tenant, confirms the route, forwards to the configured upstream, and records the result.
+
+Use only upstream hostnames listed in `GATEWAY_ALLOWED_UPSTREAM_HOSTS` in production.
 
 ## License
 
-This project is licensed under the MIT License.
-
----
+MIT

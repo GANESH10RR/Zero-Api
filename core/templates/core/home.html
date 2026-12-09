@@ -1,0 +1,24 @@
+{% extends "core/base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<h1>API Gateway</h1>
+<p class="muted">{{ message }}. Manage your gateway from here.</p>
+<section class="grid" style="margin-top:24px">
+    <a class="card" href="{% url 'tenant-list' %}">
+        <h2>Tenants</h2><p>Create and manage customer workspaces.</p>
+        <div class="count">{{ counts.tenants }}</div>
+    </a>
+    <a class="card" href="{% url 'route-list' %}">
+        <h2>API routes</h2><p>Connect paths to upstream services.</p>
+        <div class="count">{{ counts.routes }}</div>
+    </a>
+    <a class="card" href="{% url 'key-list' %}">
+        <h2>API keys</h2><p>Create credentials for gateway clients.</p>
+        <div class="count">{{ counts.keys }}</div>
+    </a>
+    <a class="card" href="{% url 'usage-list' %}">
+        <h2>Usage</h2><p>Review the latest proxied requests.</p>
+        <div class="count">{{ counts.requests }}</div>
+    </a>
+</section>
+{% endblock %}

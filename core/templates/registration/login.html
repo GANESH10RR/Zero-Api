@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Sign in - ZeroApi</title>
+    <style>
+        :root { color-scheme: dark; }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: grid;
+            place-items: center;
+            font-family: Inter, Segoe UI, Arial, sans-serif;
+            color: #edf2ff;
+            background: radial-gradient(circle at top, #1b2a58, #0b1020 55%);
+        }
+        form {
+            width: min(380px, calc(100vw - 32px));
+            padding: 28px;
+            border: 1px solid #27304a;
+            border-radius: 16px;
+            background: #151c31;
+        }
+        h1 { margin: 0 0 8px; }
+        p { margin: 0 0 22px; color: #9da9c4; }
+        label { display: block; margin: 14px 0 6px; }
+        input {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #38435f;
+            border-radius: 8px;
+            background: #0b1020;
+            color: #edf2ff;
+        }
+        button {
+            width: 100%;
+            margin-top: 20px;
+            padding: 12px;
+            border: 0;
+            border-radius: 8px;
+            background: #6c8cff;
+            color: white;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .error { color: #ff9ba8; }
+    </style>
+</head>
+<body>
+    <form method="post">
+        {% csrf_token %}
+        <h1>ZeroApi</h1>
+        <p>Sign in to manage the gateway.</p>
+        {% if form.errors %}
+            <p class="error">The username or password is incorrect.</p>
+        {% endif %}
+        <label for="id_username">Username</label>
+        <input id="id_username" type="text" name="username" autocomplete="username" required autofocus>
+        <label for="id_password">Password</label>
+        <input id="id_password" type="password" name="password" autocomplete="current-password" required>
+        {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+        <button type="submit">Sign in</button>
+    </form>
+</body>
+</html>
