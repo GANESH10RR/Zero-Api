@@ -51,6 +51,19 @@ GATEWAY_REQUIRE_HTTPS_UPSTREAMS = os.getenv(
     "False" if DEBUG else "True",
 ).lower() in {"1", "true", "yes"}
 GATEWAY_MAX_RESPONSE_BYTES = int(os.getenv("GATEWAY_MAX_RESPONSE_BYTES", "10485760"))
+REDIS_URL = os.getenv("REDIS_URL", "redis://127.0.0.1:6379/0")
+REDIS_SOCKET_TIMEOUT_SECONDS = float(os.getenv("REDIS_SOCKET_TIMEOUT_SECONDS", "1"))
+REDIS_SOCKET_CONNECT_TIMEOUT_SECONDS = float(
+    os.getenv("REDIS_SOCKET_CONNECT_TIMEOUT_SECONDS", "1")
+)
+RATE_LIMIT_FAILURE_POLICY = os.getenv(
+    "RATE_LIMIT_FAILURE_POLICY",
+    "closed" if not DEBUG else "open",
+).strip().lower()
+if RATE_LIMIT_FAILURE_POLICY not in {"open", "closed"}:
+    raise ImproperlyConfigured(
+        "RATE_LIMIT_FAILURE_POLICY must be either 'open' or 'closed'."
+    )
 if not DEBUG and not GATEWAY_ALLOWED_UPSTREAM_HOSTS:
     raise ImproperlyConfigured(
         "GATEWAY_ALLOWED_UPSTREAM_HOSTS must contain approved upstream hostnames when DEBUG is disabled."

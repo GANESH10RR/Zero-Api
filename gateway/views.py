@@ -1,4 +1,5 @@
 import json
+import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
@@ -13,6 +14,10 @@ from common.decorators import staff_required
 from observability.models import UsageRecord
 from tenants.models import Tenant
 from .models import APIRoute
+from .services.rate_limiter import (
+    TenantRateLimiter,
+    TenantRateLimitConfigurationError,
+)
 
 
 class _NoRedirectHandler(HTTPRedirectHandler):
@@ -101,6 +106,59 @@ def proxy(request, path):
             status_code=404,
         )
         return JsonResponse({"error": "Route not found"}, status=404)
+
+    try:
+        rate_limit = TenantRateLimiter().check(api_key.tenant)
+    except TenantRateLimitConfigurationError:
+        UsageRecord.objects.create(
+            tenant=api_key.tenant,
+            method=request.method,
+            path=route_path,
+            status_code=503,
+        )
+        return JsonResponse(
+            {"error": "Tenant rate limit is not configured correctly"},
+            status=503,
+        )
+
+    retry_after = max(rate_limit.reset - int(time.time()), 0)
+
+    if rate_limit.fail_closed:
+        UsageRecord.objects.create(
+            tenant=api_key.tenant,
+            method=request.method,
+            path=route_path,
+            status_code=503,
+        )
+        response = JsonResponse(
+            {"error": "Rate limit service unavailable"},
+            status=503,
+        )
+        response["Retry-After"] = str(max(retry_after, 1))
+        response["X-RateLimit-Limit"] = str(rate_limit.limit)
+        response["X-RateLimit-Remaining"] = "0"
+        response["X-RateLimit-Reset"] = str(rate_limit.reset)
+        return response
+
+    if not rate_limit.allowed:
+        UsageRecord.objects.create(
+            tenant=api_key.tenant,
+            method=request.method,
+            path=route_path,
+            status_code=429,
+        )
+        response = JsonResponse(
+            {
+                "error": "Too many requests",
+                "code": "rate_limit_exceeded",
+            },
+            status=429,
+        )
+        response["Retry-After"] = str(max(retry_after, 1))
+        response["X-RateLimit-Limit"] = str(rate_limit.limit)
+        response["X-RateLimit-Remaining"] = "0"
+        response["X-RateLimit-Reset"] = str(rate_limit.reset)
+        return response
 
     upstream_parts = urlsplit(route.upstream_url)
     upstream_host = (upstream_parts.hostname or "").lower()
@@ -194,4 +252,7 @@ def proxy(request, path):
         status=status_code,
         content_type=content_type,
     )
+    django_response["X-RateLimit-Limit"] = str(rate_limit.limit)
+    django_response["X-RateLimit-Remaining"] = str(rate_limit.remaining)
+    django_response["X-RateLimit-Reset"] = str(rate_limit.reset)
     return django_response

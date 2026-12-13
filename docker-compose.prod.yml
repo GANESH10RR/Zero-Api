@@ -1,4 +1,18 @@
 services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - backend
+
   db:
     image: postgres:15
     restart: unless-stopped
@@ -42,9 +56,15 @@ services:
       DATABASE_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
       DATABASE_HOST: db
       DATABASE_PORT: "5432"
+      REDIS_URL: redis://redis:6379/0
+      REDIS_SOCKET_TIMEOUT_SECONDS: "1"
+      REDIS_SOCKET_CONNECT_TIMEOUT_SECONDS: "1"
+      RATE_LIMIT_FAILURE_POLICY: ${RATE_LIMIT_FAILURE_POLICY:-closed}
       WEB_CONCURRENCY: ${WEB_CONCURRENCY:-3}
     depends_on:
       db:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     healthcheck:
       test:
@@ -81,6 +101,7 @@ services:
 
 volumes:
   postgres_data:
+  redis_data:
   caddy_data:
   caddy_config:
 

@@ -3,6 +3,7 @@
 {% block content %}
 <h1>API keys</h1>
 <p class="muted">Keys authorize requests sent to the gateway. Copy a key when it is created.</p>
+<p class="warning">Deleting a key immediately prevents clients using it from accessing the gateway. This cannot be undone.</p>
 {% if newly_created_key %}
     <section class="panel" style="margin-top:20px">
         <h2>Copy your new API key</h2>
@@ -21,16 +22,27 @@
         </select>
         <label for="name">Key name</label>
         <input id="name" name="name" required maxlength="100" placeholder="Production">
-        <button class="form-button" type="submit">Generate key</button>
+        <button class="form-button" type="submit">Generate API key</button>
     </form>
     <section class="panel">
         <h2>Existing keys</h2>
         <div class="table-wrap">
-            <table><thead><tr><th>Name</th><th>Tenant</th><th>Status</th><th>Created</th></tr></thead><tbody>
+            <table><thead><tr><th>Name</th><th>Tenant</th><th>Status</th><th>Created</th><th>Actions</th></tr></thead><tbody>
             {% for api_key in keys %}
-                <tr><td>{{ api_key.name }}</td><td>{{ api_key.tenant.slug }}</td><td>{% if api_key.is_active %}Active{% else %}Inactive{% endif %}</td><td>{{ api_key.created_at|date:"Y-m-d H:i" }}</td></tr>
+                <tr>
+                    <td>{{ api_key.name }}</td>
+                    <td>{{ api_key.tenant.slug }}</td>
+                    <td>{% if api_key.is_active %}Active{% else %}Inactive{% endif %}</td>
+                    <td>{{ api_key.created_at|date:"Y-m-d H:i" }}</td>
+                    <td>
+                        <form method="post" action="{% url 'api-key-delete' api_key.id %}" onsubmit="return confirm('Permanently delete this API key? Clients using it will immediately lose access.');">
+                            {% csrf_token %}
+                            <button class="delete-button" type="submit">Delete</button>
+                        </form>
+                    </td>
+                </tr>
             {% empty %}
-                <tr><td colspan="4" class="muted">No keys created yet.</td></tr>
+                <tr><td colspan="5" class="muted">No keys created yet.</td></tr>
             {% endfor %}
             </tbody></table>
         </div>

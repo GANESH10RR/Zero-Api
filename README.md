@@ -65,6 +65,44 @@ Choose a username and password when `createsuperuser` asks. Keep the terminal ru
 
 The secret above is only a local development example. **Do not use it for an internet-facing deployment.**
 
+## Tenant rate limiting
+
+ZeroApi uses Redis for fast, atomic tenant-based rate limiting. The limit and fixed window
+are configured per tenant in the dashboard or through `POST /api/tenants/`:
+
+```json
+{
+  "name": "Pro Tenant",
+  "slug": "pro",
+  "rate_limit": 500,
+  "rate_limit_window_seconds": 60
+}
+```
+
+The default is 100 requests per 60-second window. API keys remain tenant-scoped, so one
+tenant's counter is stored separately from every other tenant's counter. Redis keys use the
+shape `ratelimit:tenant:{tenant_id}:{window}` and never contain API keys or secrets.
+
+After API-key and route validation, the gateway performs one atomic Redis `INCR` plus
+expiration operation. The Lua script prevents simultaneous requests from losing updates or
+incorrectly racing Redis expiration. Requests rejected with HTTP `429` include
+`Retry-After`, `X-RateLimit-Limit`, `X-RateLimit-Remaining`, and
+`X-RateLimit-Reset`. Successful gateway responses include the limit, remaining count, and
+reset time headers.
+
+Redis failures are controlled by `RATE_LIMIT_FAILURE_POLICY`:
+
+- `open`: allow traffic when Redis is unavailable.
+- `closed`: fail closed with HTTP `503` and a non-secret service-unavailable response.
+
+The Docker Compose development configuration uses `open` for local convenience.
+Production should use `closed` and run Redis with the application on an internal network.
+Redis is not published to a host port. The production Compose file uses the internal Redis
+healthcheck and recommended `closed` policy.
+
+The tenant dashboard shows the configured limit, the requests used in the current fixed
+window, remaining requests, and Redis/status state.
+
 ### Run the tests
 
 In PowerShell, from the project folder:

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Sign in - ZeroApi</title>
     <style>
-        :root { color-scheme: dark; }
+        :root { color-scheme:light; --text:#1d302d; --muted:#65736e; }
         * { box-sizing: border-box; }
         body {
             margin: 0;
@@ -13,39 +13,46 @@
             display: grid;
             place-items: center;
             font-family: Inter, Segoe UI, Arial, sans-serif;
-            color: #edf2ff;
-            background: radial-gradient(circle at top, #1b2a58, #0b1020 55%);
+            color: var(--text);
+            background: linear-gradient(135deg,#f7f5ef 0%,#f0f3ee 58%,#e8efeb 100%);
         }
         form {
             width: min(380px, calc(100vw - 32px));
             padding: 28px;
-            border: 1px solid #27304a;
+            border: 1px solid #d9dfda;
             border-radius: 16px;
-            background: #151c31;
+            background: rgba(255,255,255,.96);
+            box-shadow: 0 24px 70px rgba(39,57,48,.14);
         }
-        h1 { margin: 0 0 8px; }
-        p { margin: 0 0 22px; color: #9da9c4; }
+        h1 { margin:0 0 8px; letter-spacing:-.035em; color:#193b33; }
+        p { margin:0 0 22px; color:var(--muted); }
         label { display: block; margin: 14px 0 6px; }
         input {
             width: 100%;
             padding: 12px;
-            border: 1px solid #38435f;
+            border: 1px solid #cbd5ce;
             border-radius: 8px;
-            background: #0b1020;
-            color: #edf2ff;
+            background: #fff;
+            color: var(--text);
         }
+        input:focus-visible { outline:3px solid #bd914d; outline-offset:2px; border-color:#548b71; }
         button {
             width: 100%;
             margin-top: 20px;
             padding: 12px;
             border: 0;
             border-radius: 8px;
-            background: #6c8cff;
-            color: white;
+            border:1px solid #1b5b4b;
+            background: #1b5b4b;
+            color: #fff;
             font-weight: 700;
             cursor: pointer;
+            box-shadow:0 5px 12px rgba(27,91,75,.13);
+            transition:transform .16s ease,background .16s ease;
         }
-        .error { color: #ff9ba8; }
+        button:hover { background:#16483c; border-color:#16483c; transform:translateY(-1px); }
+        button:focus-visible { outline:3px solid #bd914d; outline-offset:3px; }
+        .error { color:#712f2b; }
     </style>
 </head>
 <body>

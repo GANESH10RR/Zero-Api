@@ -1,4 +1,17 @@
 services:
+  redis:
+    image: redis:7-alpine
+    container_name: redis_ratelimit
+    restart: always
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   db:
     image: postgres:15
     container_name: postgres_db
@@ -28,6 +41,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     environment:
       DJANGO_SECRET_KEY: local-development-only-secret
       DJANGO_DEBUG: "True"
@@ -37,6 +52,9 @@ services:
       DATABASE_PASSWORD: api_gateway_pass
       DATABASE_HOST: db
       DATABASE_PORT: 5432
+      REDIS_URL: redis://redis:6379/0
+      RATE_LIMIT_FAILURE_POLICY: open
 
 volumes:
   postgres_data:
+  redis_data:

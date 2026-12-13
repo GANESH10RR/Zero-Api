@@ -3,6 +3,7 @@
 {% block content %}
 <h1>Tenants</h1>
 <p class="muted">Tenant workspaces isolate API routes, keys, and usage.</p>
+<p class="warning">Deleting a tenant permanently deletes its routes, API keys, and usage records.</p>
 <div class="layout" style="margin-top:22px">
     <form class="panel" method="post">
         {% csrf_token %}
@@ -11,16 +12,32 @@
         <input id="name" name="name" required maxlength="100" placeholder="Acme Inc.">
         <label for="slug">Slug</label>
         <input id="slug" name="slug" required maxlength="100" pattern="[A-Za-z0-9_-]+" placeholder="acme">
-        <button class="form-button" type="submit">Create tenant</button>
+        <label for="rate_limit">Maximum requests per window</label>
+        <input id="rate_limit" name="rate_limit" required type="number" min="1" value="100">
+        <label for="rate_limit_window_seconds">Window in seconds</label>
+        <input id="rate_limit_window_seconds" name="rate_limit_window_seconds" required type="number" min="1" value="60">
+        <button class="form-button" type="submit">Add tenant</button>
     </form>
     <section class="panel">
         <h2>Tenant list</h2>
         <div class="table-wrap">
-            <table><thead><tr><th>Name</th><th>Slug</th><th>Status</th></tr></thead><tbody>
+            <table><thead><tr><th>Name</th><th>Slug</th><th>Status</th><th>Rate limit</th><th>Used / Remaining</th><th>Actions</th></tr></thead><tbody>
             {% for tenant in tenants %}
-                <tr><td>{{ tenant.name }}</td><td>{{ tenant.slug }}</td><td>{% if tenant.is_active %}Active{% else %}Inactive{% endif %}</td></tr>
+                <tr>
+                    <td>{{ tenant.name }}</td>
+                    <td>{{ tenant.slug }}</td>
+                    <td>{% if tenant.is_active %}Active{% else %}Inactive{% endif %}</td>
+                    <td>{{ tenant.rate_status.limit }} / {{ tenant.rate_limit_window_seconds }} seconds ({{ tenant.rate_status.status }})</td>
+                    <td>{{ tenant.rate_status.used }} used / {{ tenant.rate_status.remaining }} remaining</td>
+                    <td>
+                        <form method="post" action="{% url 'tenant-delete' tenant.id %}" onsubmit="return confirm('Permanently delete this tenant and its routes, API keys, and usage records?');">
+                            {% csrf_token %}
+                            <button class="delete-button" type="submit">Delete</button>
+                        </form>
+                    </td>
+                </tr>
             {% empty %}
-                <tr><td colspan="3" class="muted">No tenants yet. Create one to get started.</td></tr>
+                <tr><td colspan="6" class="muted">No tenants yet. Create one to get started.</td></tr>
             {% endfor %}
             </tbody></table>
         </div>

@@ -6,12 +6,13 @@ from django.core.exceptions import ValidationError
 from django.db import connection
 from django.core.validators import URLValidator
 from django.http import JsonResponse
-from django.shortcuts import redirect, render
-from django.views.decorators.http import require_http_methods
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_http_methods, require_POST
 
 from auth_service.models import APIKey
 from common.decorators import staff_required
 from gateway.models import APIRoute
+from gateway.services.rate_limiter import TenantRateLimiter
 from observability.models import UsageRecord
 from tenants.models import Tenant
 
@@ -48,17 +49,49 @@ def tenant_list(request):
     if request.method == "POST":
         name = request.POST.get("name", "").strip()
         slug = request.POST.get("slug", "").strip()
+        try:
+            rate_limit = int(request.POST.get("rate_limit", "100"))
+            rate_limit_window_seconds = int(
+                request.POST.get("rate_limit_window_seconds", "60")
+            )
+        except (TypeError, ValueError):
+            rate_limit = 0
+            rate_limit_window_seconds = 0
         if not name or not slug:
             messages.error(request, "Tenant name and slug are required.")
         elif len(name) > 100 or not re.fullmatch(r"[A-Za-z0-9_-]+", slug) or len(slug) > 100:
             messages.error(request, "Enter a tenant name up to 100 characters and a slug using letters, numbers, hyphens, or underscores.")
+        elif rate_limit <= 0 or rate_limit_window_seconds <= 0:
+            messages.error(request, "Rate limit and window must be positive integers.")
         elif Tenant.objects.filter(slug=slug).exists():
             messages.error(request, "That tenant slug is already in use.")
         else:
-            Tenant.objects.create(name=name, slug=slug)
+            Tenant.objects.create(
+                name=name,
+                slug=slug,
+                rate_limit=rate_limit,
+                rate_limit_window_seconds=rate_limit_window_seconds,
+            )
             messages.success(request, "Tenant created.")
             return redirect("tenant-list")
-    return render(request, "core/tenants.html", {"tenants": Tenant.objects.order_by("name")})
+    tenants = list(Tenant.objects.order_by("name"))
+    rate_limiter = TenantRateLimiter()
+    for tenant in tenants:
+        tenant.rate_status = rate_limiter.get_status(tenant)
+    return render(request, "core/tenants.html", {"tenants": tenants})
+
+
+@staff_required
+@require_POST
+def delete_tenant(request, tenant_id):
+    tenant = get_object_or_404(Tenant, pk=tenant_id)
+    tenant_name = tenant.name
+    tenant.delete()
+    messages.success(
+        request,
+        f"Tenant '{tenant_name}' and its routes, API keys, and usage records were deleted.",
+    )
+    return redirect("tenant-list")
 
 
 @staff_required
@@ -127,6 +160,17 @@ def key_list(request):
             "newly_created_key": newly_created_key,
         },
     )
+
+
+@staff_required
+@require_POST
+def delete_api_key(request, api_key_id):
+    api_key = get_object_or_404(APIKey.objects.select_related("tenant"), pk=api_key_id)
+    key_name = api_key.name
+    tenant_slug = api_key.tenant.slug
+    api_key.delete()
+    messages.success(request, f"API key '{key_name}' for tenant '{tenant_slug}' was deleted.")
+    return redirect("key-list")
 
 
 @staff_required
